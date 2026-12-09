@@ -171,13 +171,14 @@ class DataTest extends TestCase
     {
         $user = User::factory()->create();
         $this->l3Import($user, [
-            ['Nomor Perforasi' => 'PF-ISBAT-001', 'Keterangan' => 'Isbat', 'Tanggal Cetak' => '01-12-2026'],
+            ['Nomor Perforasi' => 'PF-ISBAT-001', 'Keterangan' => 'Isbat', 'Tanggal Cetak' => '01-12-2026', 'Desa' => 'TAMANSARI'],
             ['Nomor Perforasi' => 'PF-DUP-001', 'Keterangan' => 'Duplikat', 'Tanggal Cetak' => '05-10-2026'],
         ]);
 
         $this->actingAs($user)->get('/data/isbat')
             ->assertOk()
             ->assertSee('PF-ISBAT-001')
+            ->assertSee('TAMANSARI')
             ->assertDontSee('PF-DUP-001');
     }
 

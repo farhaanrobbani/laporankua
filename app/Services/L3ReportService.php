@@ -85,9 +85,9 @@ class L3ReportService
                 $statusRusak = $this->isRusak($data);
                 $tanggalAkad = $data['Tanggal Akad'];
                 $akadDate = $this->normalizeDate($tanggalAkad);
-                $isbatTanggal = $statusRusak
+                $isbatInfo = $statusRusak
                     ? null
-                    : $this->isbatTanggal($data, $akadDate, $isbat['perforasi'], $isbat['events']);
+                    : $this->isbatInfo($data, $akadDate, $isbat['perforasi'], $isbat['events']);
                 $akadState = $this->akadState($akadDate, $refDate, $refEnd, $windowEnd);
                 $eventKey = $this->eventKey($data, $akadDate);
 
@@ -97,9 +97,14 @@ class L3ReportService
                 if ($statusRusak) {
                     $newData['Tanggal Cetak'] = $prevTanggalCetak;
                     $newData['Keterangan'] = 'Rusak';
-                } elseif ($isbatTanggal !== null) {
-                    $newData['Tanggal Cetak'] = $isbatTanggal;
+                } elseif ($isbatInfo !== null) {
+                    $newData['Tanggal Cetak'] = $isbatInfo['tanggal'];
                     $newData['Keterangan'] = self::ISBAT;
+
+                    if ($isbatInfo['desa'] !== '') {
+                        $newData['Desa'] = $isbatInfo['desa'];
+                    }
+
                     $stats['isbat']++;
                 } else {
                     $duplicate = $this->isDuplicate(
@@ -123,7 +128,7 @@ class L3ReportService
                     $newData['Keterangan'] = $duplicate ? 'Duplikat' : 'Bukan Duplikat';
                 }
 
-                if (! $statusRusak && $isbatTanggal === null && $eventKey !== null) {
+                if (! $statusRusak && $isbatInfo === null && $eventKey !== null) {
                     $currentKeys[$eventKey] = true;
                 }
 
@@ -235,7 +240,7 @@ class L3ReportService
      * Peta data isbat per user dari laporan peristiwa nikah.
      * Kunci: nomor perforasi (suami/istri) dan event (nama pasangan + tanggal nikah).
      *
-     * @return array{perforasi: array<string, string>, events: array<string, string>}
+     * @return array{perforasi: array<string, array{tanggal: string, desa: string}>, events: array<string, array{tanggal: string, desa: string}>}
      */
     private function buildIsbatMap(int $userId): array
     {
@@ -258,20 +263,23 @@ class L3ReportService
                     continue;
                 }
 
-                $isbatValue = $isbatDate->format('d-m-Y');
+                $info = [
+                    'tanggal' => $isbatDate->format('d-m-Y'),
+                    'desa' => trim((string) ($data['Kelurahan'] ?? '')),
+                ];
 
                 foreach (['No Porforasi Suami', 'No Porforasi Istri', 'Nomor Perforasi', 'Nomor Porporasi'] as $field) {
                     $nomor = $this->normalizeNomor($data[$field] ?? '');
 
                     if ($nomor !== '') {
-                        $perforasi[$nomor] = $isbatValue;
+                        $perforasi[$nomor] = $info;
                     }
                 }
 
                 $eventKey = $this->isbatEventKey($data);
 
                 if ($eventKey !== null) {
-                    $events[$eventKey] = $isbatValue;
+                    $events[$eventKey] = $info;
                 }
             }
         }
@@ -281,10 +289,11 @@ class L3ReportService
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  array<string, string>  $perforasi
-     * @param  array<string, string>  $events
+     * @param  array<string, array{tanggal: string, desa: string}>  $perforasi
+     * @param  array<string, array{tanggal: string, desa: string}>  $events
+     * @return array{tanggal: string, desa: string}|null
      */
-    private function isbatTanggal(array $data, ?Carbon $akadDate, array $perforasi, array $events): ?string
+    private function isbatInfo(array $data, ?Carbon $akadDate, array $perforasi, array $events): ?array
     {
         $nomor = $this->normalizeNomor($data['Nomor Perforasi'] ?? '');
 
