@@ -167,6 +167,20 @@ class DataTest extends TestCase
             ->assertSeeInOrder(['2026-10-05', '2026-09-20', '2026-01-15']);
     }
 
+    public function test_tab_isbat_menampilkan_baris_keterangan_isbat(): void
+    {
+        $user = User::factory()->create();
+        $this->l3Import($user, [
+            ['Nomor Perforasi' => 'PF-ISBAT-001', 'Keterangan' => 'Isbat', 'Tanggal Cetak' => '01-12-2026'],
+            ['Nomor Perforasi' => 'PF-DUP-001', 'Keterangan' => 'Duplikat', 'Tanggal Cetak' => '05-10-2026'],
+        ]);
+
+        $this->actingAs($user)->get('/data/isbat')
+            ->assertOk()
+            ->assertSee('PF-ISBAT-001')
+            ->assertDontSee('PF-DUP-001');
+    }
+
     public function test_hapus_satu_record(): void
     {
         $user = User::factory()->create();
@@ -567,9 +581,10 @@ class DataTest extends TestCase
         $user = User::factory()->create();
         $this->l3Import($user, [['Nomor Perforasi' => '116741001']]);
 
-        foreach (['/data/data-import', '/data/pelaksanaan-kantor', '/data/pelaksanaan-luar-kantor', '/data/duplikat', '/data/bukan-duplikat', '/data/rusak', '/data/skp'] as $uri) {
+        foreach (['/data/data-import', '/data/pelaksanaan-kantor', '/data/pelaksanaan-luar-kantor', '/data/duplikat', '/data/bukan-duplikat', '/data/isbat', '/data/rusak', '/data/skp'] as $uri) {
             $this->actingAs($user)->get($uri)
                 ->assertOk()
+                ->assertSee('/data/isbat', false)
                 ->assertSee('/data/rusak', false)
                 ->assertDontSee('/data/bukti-bayar', false)
                 ->assertDontSee('/data/surat-tugas', false)

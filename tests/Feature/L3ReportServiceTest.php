@@ -42,6 +42,25 @@ class L3ReportServiceTest extends TestCase
             ->all();
     }
 
+    private function pnImport(User $user, array $rows): Import
+    {
+        $import = Import::factory()->for($user)->create([
+            'file_name' => 'laporan-peristiwa-nikah-12-2026.xlsx',
+            'table_name' => 'laporan peristiwa nikah',
+            'status' => 'success',
+            'dedup_column' => 'Nomor Akta',
+        ]);
+
+        foreach ($rows as $i => $row) {
+            ImportData::factory()->for($import)->create([
+                'row_data' => $row,
+                'row_number' => $i + 2,
+            ]);
+        }
+
+        return $import;
+    }
+
     public function test_akad_bulan_sebelumnya_dalam_toleransi_bukan_duplikat(): void
     {
         $user = User::factory()->create();
@@ -173,6 +192,63 @@ class L3ReportServiceTest extends TestCase
             $this->assertSame('Duplikat', $rows[$nomor]['Keterangan']);
             $this->assertSame('2026-06-01', $rows[$nomor]['Tanggal Cetak']);
         }
+    }
+
+    public function test_baris_isbat_dari_peristiwa_nikah_tidak_dianggap_duplikat(): void
+    {
+        $user = User::factory()->create();
+        $this->pnImport($user, [
+            [
+                'Nama Suami' => 'ABDURAHMAN',
+                'Nama Istri' => 'PAINTEN',
+                'Tanggal Nikah' => '15-06-2021',
+                'Tanggal Isbat' => '01-12-2026',
+                'No Porforasi Suami' => '116741718',
+                'No Porforasi Istri' => '116741719',
+            ],
+        ]);
+
+        $import = $this->l3Import($user, 'laporan-model-l3-12-2026.xlsx', [
+            ['Nomor Perforasi' => '116741718', 'Nama Catin' => 'ABDURAHMAN - PAINTEN', 'Tanggal Akad' => '15-06-2021'],
+            ['Nomor Perforasi' => '116741719', 'Nama Catin' => 'ABDURAHMAN - PAINTEN', 'Tanggal Akad' => '15-06-2021'],
+            ['Nomor Perforasi' => '116741720', 'Nama Catin' => 'MARDI - NURHAYATI', 'Tanggal Akad' => '14-02-1992'],
+        ]);
+
+        $stats = app(L3ReportService::class)->reprocessUser($user->id);
+        $rows = $this->rows($import);
+
+        foreach (['116741718', '116741719'] as $nomor) {
+            $this->assertSame('Isbat', $rows[$nomor]['Keterangan']);
+            $this->assertSame('01-12-2026', $rows[$nomor]['Tanggal Cetak']);
+        }
+
+        $this->assertSame('Duplikat', $rows['116741720']['Keterangan']);
+        $this->assertSame(2, $stats['isbat']);
+        $this->assertSame(1, $stats['duplicates']);
+    }
+
+    public function test_isbat_tanpa_tanggal_isbat_tetap_duplikat(): void
+    {
+        $user = User::factory()->create();
+        $this->pnImport($user, [
+            [
+                'Nama Suami' => 'MARDI',
+                'Nama Istri' => 'NURHAYATI',
+                'Tanggal Nikah' => '14-02-1992',
+                'Tanggal Isbat' => null,
+                'No Porforasi Suami' => '116741720',
+                'No Porforasi Istri' => '116741721',
+            ],
+        ]);
+
+        $import = $this->l3Import($user, 'laporan-model-l3-12-2026.xlsx', [
+            ['Nomor Perforasi' => '116741720', 'Nama Catin' => 'MARDI - NURHAYATI', 'Tanggal Akad' => '14-02-1992'],
+        ]);
+
+        $stats = app(L3ReportService::class)->reprocessUser($user->id);
+
+        $this->assertSame('Duplikat', $this->rows($import)['116741720']['Keterangan']);
+        $this->assertSame(0, $stats['isbat']);
     }
 
     public function test_command_reprocess_mendukung_dry_run(): void

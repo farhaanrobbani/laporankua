@@ -247,7 +247,7 @@ class ExcelImportService
             return;
         }
 
-        if ($import->table_name === 'laporan model l3'
+        if (in_array($import->table_name, ['laporan model l3', 'laporan peristiwa nikah'], true)
             && ($import->status === 'success' || $import->status === 'appended')) {
             app(L3ReportService::class)->reprocessUser($import->user_id);
         }

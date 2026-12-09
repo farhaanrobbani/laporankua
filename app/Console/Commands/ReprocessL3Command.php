@@ -49,7 +49,7 @@ class ReprocessL3Command extends Command
         }
 
         $dryRun = (bool) $this->option('dry-run');
-        $totals = ['imports' => 0, 'processed' => 0, 'updated' => 0, 'duplicates' => 0, 'skipped' => 0];
+        $totals = ['imports' => 0, 'processed' => 0, 'updated' => 0, 'duplicates' => 0, 'isbat' => 0, 'skipped' => 0];
 
         foreach ($userIds as $id) {
             $stats = $service->reprocessUser($id, $dryRun);
@@ -59,23 +59,25 @@ class ReprocessL3Command extends Command
             }
 
             $this->line(sprintf(
-                'User %d: %d import, %d baris, %d diubah, %d duplikat, %d dilewati',
+                'User %d: %d import, %d baris, %d diubah, %d duplikat, %d isbat, %d dilewati',
                 $id,
                 $stats['imports'],
                 $stats['processed'],
                 $stats['updated'],
                 $stats['duplicates'],
+                $stats['isbat'],
                 $stats['skipped'],
             ));
         }
 
         $this->info(sprintf(
-            '%s: %d import, %d baris, %d diubah, %d duplikat, %d dilewati',
+            '%s: %d import, %d baris, %d diubah, %d duplikat, %d isbat, %d dilewati',
             $dryRun ? 'Dry run' : 'Selesai',
             $totals['imports'],
             $totals['processed'],
             $totals['updated'],
             $totals['duplicates'],
+            $totals['isbat'],
             $totals['skipped'],
         ));
 

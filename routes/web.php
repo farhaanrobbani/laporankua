@@ -31,6 +31,7 @@ Route::middleware(['auth', 'throttle:120,1'])->group(function () {
     Route::get('/data/pelaksanaan-luar-kantor', [DataController::class, 'pelaksanaanLuarKantor'])->name('data.pelaksanaan-luar-kantor');
     Route::get('/data/duplikat', [DataController::class, 'duplikat'])->name('data.duplikat');
     Route::get('/data/bukan-duplikat', [DataController::class, 'bukanDuplikat'])->name('data.bukan-duplikat');
+    Route::get('/data/isbat', [DataController::class, 'isbat'])->name('data.isbat');
     Route::get('/data/rusak', [DataController::class, 'rusak'])->name('data.rusak');
     Route::redirect('/data/bukti-bayar', '/otomasi/bukti-bayar');
     Route::redirect('/data/surat-tugas', '/otomasi/surat-tugas');

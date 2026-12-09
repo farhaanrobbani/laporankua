@@ -90,6 +90,16 @@ class DataController extends Controller
         return view('data.bukan-duplikat', compact('importIds'));
     }
 
+    public function isbat(): View
+    {
+        $importIds = Import::where('user_id', auth()->id())
+            ->where('table_name', 'laporan model l3')
+            ->pluck('id')
+            ->toArray();
+
+        return view('data.isbat', compact('importIds'));
+    }
+
     public function rusak(Request $request): View
     {
         $importIds = Import::where('user_id', auth()->id())

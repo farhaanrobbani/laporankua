@@ -5,6 +5,7 @@
         ['route' => 'data.pelaksanaan-luar-kantor', 'label' => 'Pelaksanaan Luar Kantor', 'active' => request()->routeIs('data.pelaksanaan-luar-kantor')],
         ['route' => 'data.duplikat', 'label' => 'Duplikat', 'active' => request()->routeIs('data.duplikat')],
         ['route' => 'data.bukan-duplikat', 'label' => 'Bukan Duplikat', 'active' => request()->routeIs('data.bukan-duplikat')],
+        ['route' => 'data.isbat', 'label' => 'Isbat', 'active' => request()->routeIs('data.isbat')],
         ['route' => 'data.rusak', 'label' => 'Rusak', 'active' => request()->routeIs('data.rusak')],
         ['route' => 'data.skp', 'label' => 'SKP', 'active' => request()->routeIs('data.skp')],
     ];

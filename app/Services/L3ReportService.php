@@ -13,8 +13,10 @@ class L3ReportService
 
     private const MONTH_TOLERANCE = 1;
 
+    private const ISBAT = 'Isbat';
+
     /**
-     * @return array{imports: int, processed: int, updated: int, duplicates: int, skipped: int}
+     * @return array{imports: int, processed: int, updated: int, duplicates: int, isbat: int, skipped: int}
      */
     public function reprocessUser(int $userId, bool $dryRun = false): array
     {
@@ -37,11 +39,13 @@ class L3ReportService
             ->values();
 
         $seenKeys = [];
+        $isbat = $this->buildIsbatMap($userId);
         $stats = [
             'imports' => 0,
             'processed' => 0,
             'updated' => 0,
             'duplicates' => 0,
+            'isbat' => 0,
             'skipped' => 0,
         ];
 
@@ -81,22 +85,31 @@ class L3ReportService
                 $statusRusak = $this->isRusak($data);
                 $tanggalAkad = $data['Tanggal Akad'];
                 $akadDate = $this->normalizeDate($tanggalAkad);
+                $isbatTanggal = $statusRusak
+                    ? null
+                    : $this->isbatTanggal($data, $akadDate, $isbat['perforasi'], $isbat['events']);
                 $akadState = $this->akadState($akadDate, $refDate, $refEnd, $windowEnd);
                 $eventKey = $this->eventKey($data, $akadDate);
-                $duplicate = ! $statusRusak && $this->isDuplicate(
-                    $eventKey,
-                    $akadDate,
-                    $windowStart,
-                    $windowEnd,
-                    $seenKeys,
-                );
 
                 $newData = $data;
+                $duplicate = false;
 
                 if ($statusRusak) {
                     $newData['Tanggal Cetak'] = $prevTanggalCetak;
                     $newData['Keterangan'] = 'Rusak';
+                } elseif ($isbatTanggal !== null) {
+                    $newData['Tanggal Cetak'] = $isbatTanggal;
+                    $newData['Keterangan'] = self::ISBAT;
+                    $stats['isbat']++;
                 } else {
+                    $duplicate = $this->isDuplicate(
+                        $eventKey,
+                        $akadDate,
+                        $windowStart,
+                        $windowEnd,
+                        $seenKeys,
+                    );
+
                     if ($akadState === 'sesuai' || $akadState === 'maju') {
                         $newData['Tanggal Cetak'] = $tanggalAkad;
 
@@ -110,7 +123,7 @@ class L3ReportService
                     $newData['Keterangan'] = $duplicate ? 'Duplikat' : 'Bukan Duplikat';
                 }
 
-                if (! $statusRusak && $eventKey !== null) {
+                if (! $statusRusak && $isbatTanggal === null && $eventKey !== null) {
                     $currentKeys[$eventKey] = true;
                 }
 
@@ -216,6 +229,127 @@ class L3ReportService
         }
 
         return $name.'|'.$date->toDateString();
+    }
+
+    /**
+     * Peta data isbat per user dari laporan peristiwa nikah.
+     * Kunci: nomor perforasi (suami/istri) dan event (nama pasangan + tanggal nikah).
+     *
+     * @return array{perforasi: array<string, string>, events: array<string, string>}
+     */
+    private function buildIsbatMap(int $userId): array
+    {
+        $perforasi = [];
+        $events = [];
+
+        $imports = Import::query()
+            ->where('user_id', $userId)
+            ->where('table_name', 'laporan peristiwa nikah')
+            ->whereIn('status', ['success', 'appended'])
+            ->orderBy('id')
+            ->get();
+
+        foreach ($imports as $import) {
+            foreach ($import->importData()->orderBy('row_number')->cursor() as $row) {
+                $data = $this->rowData($row);
+                $isbatDate = $this->normalizeIsbatDate($data['Tanggal Isbat'] ?? null);
+
+                if ($isbatDate === null) {
+                    continue;
+                }
+
+                $isbatValue = $isbatDate->format('d-m-Y');
+
+                foreach (['No Porforasi Suami', 'No Porforasi Istri', 'Nomor Perforasi', 'Nomor Porporasi'] as $field) {
+                    $nomor = $this->normalizeNomor($data[$field] ?? '');
+
+                    if ($nomor !== '') {
+                        $perforasi[$nomor] = $isbatValue;
+                    }
+                }
+
+                $eventKey = $this->isbatEventKey($data);
+
+                if ($eventKey !== null) {
+                    $events[$eventKey] = $isbatValue;
+                }
+            }
+        }
+
+        return ['perforasi' => $perforasi, 'events' => $events];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, string>  $perforasi
+     * @param  array<string, string>  $events
+     */
+    private function isbatTanggal(array $data, ?Carbon $akadDate, array $perforasi, array $events): ?string
+    {
+        $nomor = $this->normalizeNomor($data['Nomor Perforasi'] ?? '');
+
+        if ($nomor !== '' && isset($perforasi[$nomor])) {
+            return $perforasi[$nomor];
+        }
+
+        if ($akadDate !== null) {
+            $name = $this->normalizeName((string) ($data['Nama Catin'] ?? ''));
+
+            if ($name !== '') {
+                $key = $name.'|'.$akadDate->toDateString();
+
+                if (isset($events[$key])) {
+                    return $events[$key];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function isbatEventKey(array $data): ?string
+    {
+        $suami = $this->normalizeName((string) ($data['Nama Suami'] ?? ''));
+        $istri = $this->normalizeName((string) ($data['Nama Istri'] ?? ''));
+        $date = $this->normalizeDate($data['Tanggal Nikah'] ?? null);
+
+        if ($suami === '' || $istri === '' || $date === null) {
+            return null;
+        }
+
+        return $suami.' - '.$istri.'|'.$date->toDateString();
+    }
+
+    private function normalizeIsbatDate(mixed $value): ?Carbon
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $raw = trim((string) $value);
+
+        if ($raw === '' || mb_strtolower($raw) === 'null') {
+            return null;
+        }
+
+        return $this->normalizeDate($value);
+    }
+
+    private function normalizeNomor(mixed $value): string
+    {
+        $nomor = trim((string) $value);
+        $nomor = preg_replace('/^JT\s*/i', '', $nomor) ?? $nomor;
+        $nomor = preg_replace('/\s*-\s*\d+$/', '', $nomor) ?? $nomor;
+        $nomor = trim($nomor);
+
+        if ($nomor !== '' && is_numeric($nomor)) {
+            $nomor = (string) (int) (float) $nomor;
+        }
+
+        return $nomor;
     }
 
     private function normalizeName(string $value): string
