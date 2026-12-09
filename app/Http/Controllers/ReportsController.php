@@ -101,6 +101,12 @@ class ReportsController extends Controller
                     $effectiveFields[] = $dateFilterField;
                 }
             }
+            if ($hasDateFilter && $dateFilterField === 'Tanggal Nikah' && ! in_array('Tanggal Isbat', $effectiveFields, true)) {
+                $allCols = $mergeService->getAllColumns($config['merged_import_ids']);
+                if (in_array('Tanggal Isbat', $allCols, true)) {
+                    $effectiveFields[] = 'Tanggal Isbat';
+                }
+            }
             if (($config['table_layout']['type'] ?? '') === 'laporan_na' && ! in_array('Tanggal Cetak', $effectiveFields, true)) {
                 $effectiveFields[] = 'Tanggal Cetak';
             }
@@ -134,6 +140,9 @@ class ReportsController extends Controller
                     $effectiveFields[] = $dateFilterField;
                 }
             }
+            if ($hasDateFilter && $dateFilterField === 'Tanggal Nikah' && in_array('Tanggal Isbat', $allColumns, true) && ! in_array('Tanggal Isbat', $effectiveFields, true)) {
+                $effectiveFields[] = 'Tanggal Isbat';
+            }
             if (($config['table_layout']['type'] ?? '') === 'laporan_na' && ! in_array('Tanggal Cetak', $effectiveFields, true)) {
                 $effectiveFields[] = 'Tanggal Cetak';
             }
@@ -155,6 +164,12 @@ class ReportsController extends Controller
                 $available = $report->import->availableColumns();
                 if (in_array($dateFilterField, $available, true)) {
                     $effectiveFields[] = $dateFilterField;
+                }
+            }
+            if ($hasDateFilter && $dateFilterField === 'Tanggal Nikah' && ! in_array('Tanggal Isbat', $effectiveFields, true)) {
+                $available = $report->import->availableColumns();
+                if (in_array('Tanggal Isbat', $available, true)) {
+                    $effectiveFields[] = 'Tanggal Isbat';
                 }
             }
             $dataset = $service->buildDataset(
@@ -245,6 +260,12 @@ class ReportsController extends Controller
             if ($tanggalNikahField !== null) {
                 $dataset['rows'] = array_values(array_filter($dataset['rows'], function ($row) use ($tanggalNikahField, $filterMonth, $filterYear, $filterDateFrom, $filterDateTo) {
                     $dateVal = $row[$tanggalNikahField] ?? null;
+                    if ($tanggalNikahField === 'Tanggal Nikah') {
+                        $isbatDate = $this->parseIsbatDate($row['Tanggal Isbat'] ?? null);
+                        if ($isbatDate !== null) {
+                            $dateVal = $isbatDate->toDateString();
+                        }
+                    }
                     if ($dateVal === null || $dateVal === '') {
                         return false;
                     }
@@ -362,6 +383,16 @@ class ReportsController extends Controller
             if (isset($dataset['rows'])) {
                 foreach ($dataset['rows'] as &$dataRow) {
                     $nd = trim((string) ($dataRow['Nomor Daftar'] ?? ''));
+                    $pnRow = $pnMap[$nd] ?? null;
+
+                    if ($pnRow !== null && $this->parseIsbatDate($pnRow['Tanggal Isbat'] ?? null) !== null) {
+                        if (isset($dataRow['Nama Suami'])) {
+                            $dataRow['Nama Suami'] = $this->uppercaseNameValue($dataRow['Nama Suami']);
+                        }
+                        if (isset($dataRow['Nama Istri'])) {
+                            $dataRow['Nama Istri'] = $this->uppercaseNameValue($dataRow['Nama Istri']);
+                        }
+                    }
 
                     $kelurahan = trim((string) ($pnMap[$nd]['Kelurahan'] ?? ''));
                     if ($kelurahan === '' && isset($pdkMap[$nd])) {
@@ -443,6 +474,22 @@ class ReportsController extends Controller
             $manualData = $this->buildLaporanNaData($config);
             $manualData['rusak_by_prefix'] = $this->rusakByPrefixForReport($config, $report);
             $dataset['config_json']['manual_data'] = $manualData;
+        }
+
+        if (! empty($dataset['rows'])) {
+            $dataset['rows'] = array_map(function (array $row): array {
+                if ($this->parseIsbatDate($row['Tanggal Isbat'] ?? null) === null) {
+                    return $row;
+                }
+
+                foreach (['Nama Suami', 'Nama Istri', 'Nama Catin', 'Nama Wali'] as $field) {
+                    if (isset($row[$field]) && is_string($row[$field])) {
+                        $row[$field] = $this->uppercaseNameValue($row[$field]);
+                    }
+                }
+
+                return $row;
+            }, $dataset['rows']);
         }
 
         return view('reports.print', compact('dataset', 'report'));
@@ -752,6 +799,16 @@ class ReportsController extends Controller
             }
         }
 
+        // Isbat diperlakukan seperti nikah biasa dengan tanggal efektif Tanggal Isbat.
+        foreach ($pnRows as &$pn) {
+            $isbatDate = $this->parseIsbatDate($pn['Tanggal Isbat'] ?? null);
+            if ($isbatDate !== null) {
+                $pn['_isbat_date'] = $isbatDate->toDateString();
+                $pn['Tanggal Nikah'] = $isbatDate->toDateString();
+            }
+        }
+        unset($pn);
+
         // Filter peristiwa nikah by Tanggal Nikah if month/year filter is set
         if (($filterMonth !== null && $filterMonth !== '') || ($filterYear !== null && $filterYear !== '') || ($filterDateFrom !== null && $filterDateFrom !== '') || ($filterDateTo !== null && $filterDateTo !== '')) {
             $pnRows = array_values(array_filter($pnRows, function ($row) use ($filterMonth, $filterYear, $filterDateFrom, $filterDateTo) {
@@ -909,6 +966,7 @@ class ReportsController extends Controller
             foreach ($pnGroup as $pn) {
                 $nd = trim((string) ($pn['Nomor Daftar'] ?? ''));
                 $pdk = $pdkMap[$nd] ?? null;
+                $isIsbat = ! empty($pn['_isbat_date']);
 
                 if ($pdk) {
                     $statusWali = mb_strtoupper(trim((string) ($pdk['Status Wali'] ?? '')));
@@ -919,7 +977,12 @@ class ReportsController extends Controller
                     } else {
                         $adhal++;
                     }
+                }
 
+                // Isbat selalu dilaksanakan di kantor/KUA.
+                if ($isIsbat) {
+                    $kantor++;
+                } elseif ($pdk) {
                     $nikahDi = mb_strtoupper(trim((string) ($pdk['Nikah Di'] ?? '')));
                     if (str_contains($nikahDi, 'LUAR') || str_contains($nikahDi, 'BEDOL')) {
                         $luarKantor++;
@@ -929,10 +992,10 @@ class ReportsController extends Controller
                 }
             }
 
-            // Count itsbat nikah (Tanggal Isbat not empty)
+            // Count itsbat nikah (baris isbat pada periode isbat)
             $itsbat = 0;
             foreach ($pnGroup as $pn) {
-                if (! empty(trim((string) ($pn['Tanggal Isbat'] ?? '')))) {
+                if (! empty($pn['_isbat_date'])) {
                     $itsbat++;
                 }
             }
@@ -1097,38 +1160,60 @@ class ReportsController extends Controller
             }
         }
 
+        $isbatByNd = [];
         foreach ($pnDedup as $row) {
+            $nd = trim((string) ($row['Nomor Daftar'] ?? ''));
+            $isbatDate = $this->parseIsbatDate($row['Tanggal Isbat'] ?? null);
+            if ($nd !== '' && $isbatDate !== null) {
+                $isbatByNd[$nd] = $isbatDate;
+            }
+        }
+
+        foreach ($pnDedup as $row) {
+            $nd = trim((string) ($row['Nomor Daftar'] ?? ''));
+            $pdk = $pdkMap[$nd] ?? null;
+            $isbatDate = $this->parseIsbatDate($row['Tanggal Isbat'] ?? null);
+
             if ($filterYear !== null && $filterYear !== '') {
-                $nd = trim((string) ($row['Nomor Daftar'] ?? ''));
-                $pdk = $pdkMap[$nd] ?? null;
-                $tglDaftar = $pdk['Tanggal Daftar'] ?? ($row['Tanggal Daftar'] ?? '');
-                try {
-                    $d = Carbon::parse($tglDaftar);
-                    if ((string) $d->year !== $filterYear) {
+                if ($isbatDate !== null) {
+                    $d = $isbatDate;
+                } else {
+                    $tglDaftar = $pdk['Tanggal Daftar'] ?? ($row['Tanggal Daftar'] ?? '');
+                    try {
+                        $d = Carbon::parse($tglDaftar);
+                    } catch (\Exception $e) {
                         continue;
                     }
-                } catch (\Exception $e) {
+                }
+                if ((string) $d->year !== $filterYear) {
                     continue;
                 }
             }
 
-            $nd = trim((string) ($row['Nomor Daftar'] ?? ''));
-            $pdk = $pdkMap[$nd] ?? null;
-            $tglNikah = $pdk['Tanggal Nikah'] ?? ($row['Tanggal Nikah'] ?? '');
-            try {
-                $bulan = (int) Carbon::parse($tglNikah)->month;
-            } catch (\Exception $e) {
-                continue;
+            if ($isbatDate !== null) {
+                $bulan = (int) $isbatDate->month;
+            } else {
+                $tglNikah = $pdk['Tanggal Nikah'] ?? ($row['Tanggal Nikah'] ?? '');
+                try {
+                    $bulan = (int) Carbon::parse($tglNikah)->month;
+                } catch (\Exception $e) {
+                    continue;
+                }
             }
             if ($bulan < 1 || $bulan > 12) {
                 continue;
             }
 
-            $nikahDi = mb_strtoupper(trim((string) ($pdk['Nikah Di'] ?? '')));
-            if (str_contains($nikahDi, 'LUAR') || str_contains($nikahDi, 'BEDOL')) {
-                $rows[$bulan - 1]['LK']++;
-            } else {
+            // Isbat selalu dilaksanakan di kantor/KUA.
+            if ($isbatDate !== null) {
                 $rows[$bulan - 1]['K']++;
+            } else {
+                $nikahDi = mb_strtoupper(trim((string) ($pdk['Nikah Di'] ?? '')));
+                if (str_contains($nikahDi, 'LUAR') || str_contains($nikahDi, 'BEDOL')) {
+                    $rows[$bulan - 1]['LK']++;
+                } else {
+                    $rows[$bulan - 1]['K']++;
+                }
             }
             $rows[$bulan - 1]['Nikah'] = $rows[$bulan - 1]['LK'] + $rows[$bulan - 1]['K'];
         }
@@ -1166,19 +1251,30 @@ class ReportsController extends Controller
                 continue;
             }
 
-            $nikahDi = mb_strtoupper(trim((string) ($row['Nikah Di'] ?? '')));
-            if (str_contains($nikahDi, 'LUAR') || str_contains($nikahDi, 'BEDOL')) {
-                $rows[$bulan - 1]['Pdk_LK']++;
-            } else {
+            $nd = trim((string) ($row['Nomor Daftar'] ?? ''));
+            $isIsbat = isset($isbatByNd[$nd]);
+
+            if ($isIsbat) {
                 $rows[$bulan - 1]['Pdk_K']++;
+            } else {
+                $nikahDi = mb_strtoupper(trim((string) ($row['Nikah Di'] ?? '')));
+                if (str_contains($nikahDi, 'LUAR') || str_contains($nikahDi, 'BEDOL')) {
+                    $rows[$bulan - 1]['Pdk_LK']++;
+                } else {
+                    $rows[$bulan - 1]['Pdk_K']++;
+                }
             }
             $rows[$bulan - 1]['Pdk_Jml'] = $rows[$bulan - 1]['Pdk_K'] + $rows[$bulan - 1]['Pdk_LK'];
 
-            $tglNikah = $row['Tanggal Nikah'] ?? '';
-            try {
-                $bulanPelaksanaan = (int) Carbon::parse($tglNikah)->month;
-            } catch (\Exception $e) {
-                continue;
+            if ($isIsbat) {
+                $bulanPelaksanaan = (int) $isbatByNd[$nd]->month;
+            } else {
+                $tglNikah = $row['Tanggal Nikah'] ?? '';
+                try {
+                    $bulanPelaksanaan = (int) Carbon::parse($tglNikah)->month;
+                } catch (\Exception $e) {
+                    continue;
+                }
             }
             if ($bulanPelaksanaan >= 1 && $bulanPelaksanaan <= 12) {
                 $key = 'R'.$bulanPelaksanaan;
@@ -1283,12 +1379,34 @@ class ReportsController extends Controller
             }
         }
 
+        $pnImports = Import::where('table_name', 'like', '%peristiwa nikah%')
+            ->where('user_id', $user?->id)
+            ->whereIn('status', ['success', 'appended'])
+            ->pluck('id');
+        $isbatNd = [];
+        if ($pnImports->isNotEmpty()) {
+            $pnRaw = ImportData::whereIn('import_id', $pnImports)
+                ->pluck('row_data')
+                ->all();
+            foreach ($pnRaw as $r) {
+                $pnRow = is_array($r) ? $r : json_decode((string) $r, true) ?? [];
+                $nd = trim((string) ($pnRow['Nomor Daftar'] ?? ''));
+                if ($nd !== '' && $this->parseIsbatDate($pnRow['Tanggal Isbat'] ?? null) !== null) {
+                    $isbatNd[$nd] = true;
+                }
+            }
+        }
+
         $pdkDedup = [];
         $pdkSeen = [];
         foreach ($pdkRows as $row) {
             $nd = trim((string) ($row['Nomor Daftar'] ?? ''));
             if ($nd !== '' && ! isset($pdkSeen[$nd])) {
                 $pdkSeen[$nd] = true;
+                if (isset($isbatNd[$nd])) {
+                    $row['Nama Suami'] = $this->uppercaseNameValue($row['Nama Suami'] ?? '');
+                    $row['Nama Istri'] = $this->uppercaseNameValue($row['Nama Istri'] ?? '');
+                }
                 $pdkDedup[] = $row;
             }
         }
@@ -1551,13 +1669,19 @@ class ReportsController extends Controller
             $na = trim((string) ($row['Nomor Akta Nikah'] ?? ''));
             if ($na !== '' && ! isset($pnSeen[$na])) {
                 $pnSeen[$na] = true;
+                $isbatDate = $this->parseIsbatDate($row['Tanggal Isbat'] ?? null);
+                if ($isbatDate !== null) {
+                    $row['_isbat_date'] = $isbatDate->toDateString();
+                    $row['Nama Suami'] = $this->uppercaseNameValue($row['Nama Suami'] ?? '');
+                    $row['Nama Istri'] = $this->uppercaseNameValue($row['Nama Istri'] ?? '');
+                }
                 $pnDedup[] = $row;
             }
         }
 
         $filtered = [];
         foreach ($pnDedup as $row) {
-            $tglNikah = $row['Tanggal Nikah'] ?? '';
+            $tglNikah = $row['_isbat_date'] ?? ($row['Tanggal Nikah'] ?? '');
             try {
                 $d = Carbon::parse($tglNikah);
             } catch (\Exception $e) {
@@ -1586,7 +1710,7 @@ class ReportsController extends Controller
 
         $byDate = [];
         foreach ($filtered as $row) {
-            $tglNikah = $row['Tanggal Nikah'] ?? '';
+            $tglNikah = $row['_isbat_date'] ?? ($row['Tanggal Nikah'] ?? '');
             try {
                 $d = Carbon::parse($tglNikah);
             } catch (\Exception $e) {
@@ -1747,6 +1871,40 @@ class ReportsController extends Controller
         unset($r);
 
         return $rows;
+    }
+
+    private function parseIsbatDate(mixed $value): ?Carbon
+    {
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value)->startOfDay();
+        }
+
+        if ($value === null) {
+            return null;
+        }
+
+        $raw = trim((string) $value);
+
+        if ($raw === '' || mb_strtolower($raw) === 'null') {
+            return null;
+        }
+
+        foreach (['d-m-Y', 'd/m/Y', 'Y-m-d', 'd.m.Y'] as $format) {
+            if (Carbon::canBeCreatedFromFormat($raw, $format)) {
+                return Carbon::createFromFormat('!'.$format, $raw)->startOfDay();
+            }
+        }
+
+        try {
+            return Carbon::parse($raw)->startOfDay();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function uppercaseNameValue(mixed $value): string
+    {
+        return mb_strtoupper(trim((string) $value));
     }
 
     private function buildNManualData(array $config): array

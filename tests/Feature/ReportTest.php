@@ -1088,6 +1088,251 @@ class ReportTest extends TestCase
         $this->assertSame('0', $na[6], 'Sisa di-clamp ke 0, tidak negatif');
     }
 
+    private function importWithTableRows(User $user, string $table, array $rows): Import
+    {
+        $import = Import::factory()->for($user)->create([
+            'status' => 'success',
+            'table_name' => $table,
+        ]);
+
+        foreach ($rows as $i => $row) {
+            ImportData::factory()->for($import)->create([
+                'row_data' => $row,
+                'row_number' => $i + 2,
+            ]);
+        }
+
+        return $import;
+    }
+
+    public function test_laporan_l1_isbat_masuk_jumlah_nikah_itsbat_dan_kantor(): void
+    {
+        $user = User::factory()->create(['daftar_desa' => ['TAMANSARI']]);
+
+        $pn = $this->importWithTableRows($user, 'laporan peristiwa nikah', [
+            [
+                'Nomor Daftar' => 'ND-ISBAT-L1', 'Nomor Akta Nikah' => 'AK-ISBAT-L1',
+                'Tanggal Nikah' => '2021-06-15', 'Tanggal Isbat' => '2026-12-01',
+                'Kelurahan' => 'TAMANSARI', 'Nama Suami' => 'abdurahman', 'Nama Istri' => 'painten',
+            ],
+            [
+                'Nomor Daftar' => 'ND-NORMAL-L1', 'Nomor Akta Nikah' => 'AK-NORMAL-L1',
+                'Tanggal Nikah' => '2026-12-10', 'Kelurahan' => 'TAMANSARI',
+                'Nama Suami' => 'SUAMI NORMAL', 'Nama Istri' => 'ISTRI NORMAL',
+            ],
+        ]);
+        $this->importWithTableRows($user, 'laporan pendaftaran nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT-L1', 'Tanggal Daftar' => '2026-12-01', 'Status Wali' => 'NASAB', 'Nikah Di' => 'TIDAK ADA DATA'],
+            ['Nomor Daftar' => 'ND-NORMAL-L1', 'Tanggal Daftar' => '2026-12-10', 'Status Wali' => 'NASAB', 'Nikah Di' => 'KANTOR'],
+        ]);
+
+        $config = [
+            'fields' => ['Kelurahan', 'Jumlah Nikah', 'Itsbat Nikah', 'Kantor', 'Luar Kantor'],
+            'filter_month' => '12',
+            'filter_year' => '2026',
+            'merged_import_ids' => [$pn->id],
+            'table_layout' => ['type' => 'laporan_l1'],
+        ];
+        $report = Report::factory()->for($user)->create(['import_id' => $pn->id, 'config_json' => $config]);
+
+        $response = $this->actingAs($user)->get(route('reports.print', $report));
+        $response->assertOk();
+        $row = collect($response->viewData('dataset')['rows'])->firstWhere('Kelurahan', 'TAMANSARI');
+        $this->assertNotNull($row);
+        $this->assertSame(2, $row['Jumlah Nikah']);
+        $this->assertSame(1, $row['Itsbat Nikah']);
+        $this->assertSame(2, $row['Kantor']);
+        $this->assertSame(0, $row['Luar Kantor']);
+
+        $oldConfig = $config;
+        $oldConfig['filter_month'] = '6';
+        $oldConfig['filter_year'] = '2021';
+        $oldReport = Report::factory()->for($user)->create(['import_id' => $pn->id, 'config_json' => $oldConfig]);
+        $old = $this->actingAs($user)->get(route('reports.print', $oldReport));
+        $old->assertOk();
+        $oldRow = collect($old->viewData('dataset')['rows'])->firstWhere('Kelurahan', 'TAMANSARI');
+        $this->assertNotNull($oldRow);
+        $this->assertSame(0, $oldRow['Jumlah Nikah']);
+        $this->assertSame(0, $oldRow['Itsbat Nikah']);
+    }
+
+    public function test_laporan_l2_isbat_difilter_berdasarkan_tanggal_isbat(): void
+    {
+        $user = User::factory()->create();
+        $pn = $this->importWithTableRows($user, 'laporan peristiwa nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT-L2', 'Tanggal Nikah' => '2021-06-15', 'Tanggal Isbat' => '2026-12-01', 'Kelurahan' => 'TAMANSARI', 'Pendidikan Suami' => 'SLTA', 'Pendidikan Istri' => 'SLTA'],
+            ['Nomor Daftar' => 'ND-NORMAL-L2', 'Tanggal Nikah' => '2026-12-10', 'Kelurahan' => 'TAMANSARI', 'Pendidikan Suami' => 'SLTA', 'Pendidikan Istri' => 'SLTA'],
+        ]);
+
+        $layout = [
+            'aggregation' => ['group_by' => 'Kelurahan'],
+            'columns' => [
+                ['type' => 'row_number', 'label' => 'No'],
+                ['type' => 'field', 'field' => 'Kelurahan', 'label' => 'Desa'],
+                ['type' => 'aggregate_total', 'label' => 'Jumlah Perkawinan'],
+            ],
+        ];
+
+        $decReport = Report::factory()->for($user)->create([
+            'import_id' => $pn->id,
+            'config_json' => [
+                'fields' => ['Kelurahan', 'Pendidikan Suami', 'Pendidikan Istri'],
+                'filter_month' => '12',
+                'filter_year' => '2026',
+                'table_layout' => $layout,
+            ],
+        ]);
+        $dec = $this->actingAs($user)->get(route('reports.print', $decReport));
+        $dec->assertOk();
+        $this->assertCount(2, $dec->viewData('dataset')['rows']);
+
+        $junReport = Report::factory()->for($user)->create([
+            'import_id' => $pn->id,
+            'config_json' => [
+                'fields' => ['Kelurahan', 'Pendidikan Suami', 'Pendidikan Istri'],
+                'filter_month' => '6',
+                'filter_year' => '2021',
+                'table_layout' => $layout,
+            ],
+        ]);
+        $jun = $this->actingAs($user)->get(route('reports.print', $junReport));
+        $jun->assertOk();
+        $this->assertCount(0, $jun->viewData('dataset')['rows']);
+    }
+
+    public function test_rekap_ntcr_isbat_masuk_bulan_isbat_sebagai_kantor(): void
+    {
+        $user = User::factory()->create();
+        $pn = $this->importWithTableRows($user, 'laporan peristiwa nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT-NTCR', 'Tanggal Nikah' => '2021-06-15', 'Tanggal Isbat' => '2026-12-01', 'Nama Suami' => 'abdurahman', 'Nama Istri' => 'painten'],
+        ]);
+        $this->importWithTableRows($user, 'laporan pendaftaran nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT-NTCR', 'Tanggal Daftar' => '2026-12-01', 'Tanggal Nikah' => '2021-06-15', 'Nikah Di' => 'TIDAK ADA DATA', 'Nama Suami' => 'abdurahman', 'Nama Istri' => 'painten'],
+        ]);
+
+        $report = Report::factory()->for($user)->create([
+            'import_id' => $pn->id,
+            'config_json' => [
+                'fields' => [],
+                'filter_year' => '2026',
+                'table_layout' => [
+                    'type' => 'rekap_ntcr',
+                    'aggregation' => ['date_filter_field' => 'Tanggal Daftar'],
+                    'columns' => [],
+                ],
+            ],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('reports.print', $report));
+        $response->assertOk();
+        $rows = $response->viewData('dataset')['rows'];
+
+        $this->assertSame(1, $rows[11]['Nikah']);
+        $this->assertSame(1, $rows[11]['K']);
+        $this->assertSame(0, $rows[11]['LK']);
+        $this->assertSame(1, $rows[11]['Pdk_Jml']);
+        $this->assertSame(1, $rows[11]['Pdk_K']);
+        $this->assertSame(1, $rows[11]['R12']);
+        $this->assertSame(0, $rows[5]['Nikah']);
+        $this->assertSame(0, $rows[5]['R6']);
+    }
+
+    public function test_laporan_n_isbat_masuk_tanggal_isbat_dan_nama_kapital(): void
+    {
+        $user = User::factory()->create();
+        $pn = $this->importWithTableRows($user, 'laporan peristiwa nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT-N', 'Nomor Akta Nikah' => 'AK-ISBAT-N', 'Tanggal Nikah' => '2021-06-15', 'Tanggal Isbat' => '2026-12-01', 'Nama Suami' => 'abdurahman', 'Nama Istri' => 'painten'],
+        ]);
+
+        $report = Report::factory()->for($user)->create([
+            'import_id' => $pn->id,
+            'config_json' => [
+                'fields' => ['Nomor Daftar', 'Nomor Akta Nikah', 'Tanggal Nikah', 'Nama Suami', 'Nama Istri'],
+                'filter_month' => '12',
+                'filter_year' => '2026',
+                'table_layout' => ['type' => 'laporan_n'],
+            ],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('reports.print', $report));
+        $response->assertOk()->assertSee('ABDURAHMAN - PAINTEN')->assertDontSee('abdurahman - painten');
+        $rows = $response->viewData('dataset')['rows'];
+        $this->assertCount(1, $rows);
+        $this->assertSame('01/12/2026', $rows[0]['tanggal']);
+        $this->assertSame('AK-ISBAT-N', $rows[0]['entries'][0]['Nomor Akta Nikah']);
+
+        $junReport = Report::factory()->for($user)->create([
+            'import_id' => $pn->id,
+            'config_json' => [
+                'fields' => ['Nomor Daftar', 'Nomor Akta Nikah', 'Tanggal Nikah', 'Nama Suami', 'Nama Istri'],
+                'filter_month' => '6',
+                'filter_year' => '2021',
+                'table_layout' => ['type' => 'laporan_n'],
+            ],
+        ]);
+        $jun = $this->actingAs($user)->get(route('reports.print', $junReport));
+        $jun->assertOk();
+        $this->assertCount(0, $jun->viewData('dataset')['rows']);
+    }
+
+    public function test_laporan_nb_nama_isbat_kapital(): void
+    {
+        $user = User::factory()->create();
+        $this->importWithTableRows($user, 'laporan peristiwa nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT-NB', 'Tanggal Isbat' => '2026-12-01', 'Nama Suami' => 'abdurahman', 'Nama Istri' => 'painten'],
+        ]);
+        $pdk = $this->importWithTableRows($user, 'laporan pendaftaran nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT-NB', 'Tanggal Daftar' => '2026-12-01', 'Nama Suami' => 'abdurahman', 'Nama Istri' => 'painten'],
+        ]);
+
+        $report = Report::factory()->for($user)->create([
+            'import_id' => $pdk->id,
+            'config_json' => [
+                'fields' => ['Nomor Daftar', 'Tanggal Daftar', 'Nama Suami', 'Nama Istri'],
+                'filter_month' => '12',
+                'filter_year' => '2026',
+                'table_layout' => ['type' => 'laporan_nb'],
+            ],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('reports.print', $report));
+        $response->assertOk()->assertSee('ABDURAHMAN - PAINTEN')->assertDontSee('abdurahman - painten');
+        $rows = $response->viewData('dataset')['rows'];
+        $this->assertSame('ABDURAHMAN - PAINTEN', $rows[0]['uraian']);
+    }
+
+    public function test_rekap_nr1_nama_isbat_kapital(): void
+    {
+        $user = User::factory()->create();
+        $this->importWithTableRows($user, 'laporan peristiwa nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT-NR1', 'Tanggal Isbat' => '2026-12-01', 'Kelurahan' => 'TAMANSARI', 'Nama Suami' => 'abdurahman', 'Nama Istri' => 'painten'],
+        ]);
+        $pdk = $this->importWithTableRows($user, 'laporan pendaftaran nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT-NR1', 'Tanggal Daftar' => '2026-12-01', 'Tanggal Nikah' => '2021-06-15', 'Nama Suami' => 'abdurahman', 'Nama Istri' => 'painten', 'Nikah Di' => 'TIDAK ADA DATA'],
+        ]);
+
+        $report = Report::factory()->for($user)->create([
+            'import_id' => $pdk->id,
+            'config_json' => [
+                'fields' => ['Nomor Daftar', 'Nama Suami', 'Nama Istri', 'Tanggal Nikah', 'Kelurahan', 'Tanggal Daftar', 'Nikah Di'],
+                'filter_month' => '12',
+                'filter_year' => '2026',
+                'table_layout' => [
+                    'type' => 'rekap_nr1',
+                    'aggregation' => ['date_filter_field' => 'Tanggal Daftar'],
+                    'columns' => [
+                        ['type' => 'row_number', 'label' => 'No'],
+                        ['type' => 'field', 'field' => 'Nama Suami', 'label' => 'Suami'],
+                        ['type' => 'field', 'field' => 'Nama Istri', 'label' => 'Istri'],
+                    ],
+                ],
+            ],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('reports.print', $report));
+        $response->assertOk()->assertSee('ABDURAHMAN')->assertDontSee('abdurahman');
+    }
+
     private function reportStatus(Report $report): string
     {
         return $report->fresh()->status;
