@@ -1033,6 +1033,42 @@ class ReportTest extends TestCase
         $this->assertSame('1', $jumlah[5], 'Sisa = 6 - 5');
     }
 
+    public function test_laporan_na_nama_isbat_kapital(): void
+    {
+        $user = User::factory()->create();
+        $l3 = $this->importWithTableRows($user, 'laporan model l3', [
+            [
+                'Nomor Perforasi' => '116741718',
+                'Keterangan' => 'Isbat',
+                'Nama Catin' => 'abdurahman - painten',
+                'Tanggal Akad' => '2021-06-15',
+                'Tanggal Nikah' => '2021-06-15',
+                'Tanggal Cetak' => '2026-12-01',
+            ],
+        ]);
+
+        $report = Report::factory()->for($user)->create([
+            'import_id' => $l3->id,
+            'config_json' => [
+                'fields' => ['Nomor Perforasi', 'Keterangan', 'Nama Catin', 'Tanggal Akad', 'Tanggal Nikah', 'Tanggal Cetak'],
+                'is_merged' => true,
+                'merged_import_ids' => [$l3->id],
+                'filter_month' => '12',
+                'filter_year' => '2026',
+                'sort_column' => 'Tanggal Cetak',
+                'sort_direction' => 'asc',
+                'table_layout' => ['type' => 'laporan_na'],
+            ],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('reports.print', $report));
+        $response->assertOk()
+            ->assertSee('ABDURAHMAN - PAINTEN')
+            ->assertDontSee('abdurahman - painten');
+
+        $this->assertSame('ABDURAHMAN - PAINTEN', $response->viewData('dataset')['rows'][0]['Nama Catin']);
+    }
+
     public function test_laporan_l3_rusak_masuk_hitungan_tanpa_label_baru(): void
     {
         $user = User::factory()->create();
@@ -1233,8 +1269,50 @@ class ReportTest extends TestCase
         $this->assertSame(1, $rows[11]['Pdk_Jml']);
         $this->assertSame(1, $rows[11]['Pdk_K']);
         $this->assertSame(1, $rows[11]['R12']);
+        $this->assertSame(0, $rows[11]['RNext']);
         $this->assertSame(0, $rows[5]['Nikah']);
         $this->assertSame(0, $rows[5]['R6']);
+    }
+
+    public function test_rekap_ntcr_pelaksanaan_tahun_berikutnya_masuk_kolom_tahun_baru(): void
+    {
+        $user = User::factory()->create();
+        $pdk = $this->importWithTableRows($user, 'laporan pendaftaran nikah', [
+            ['Nomor Daftar' => 'ND-NEXT-1', 'Tanggal Daftar' => '2026-12-01', 'Tanggal Nikah' => '2027-01-02', 'Nikah Di' => 'KANTOR'],
+            ['Nomor Daftar' => 'ND-NEXT-2', 'Tanggal Daftar' => '2026-12-01', 'Tanggal Nikah' => '2027-01-04', 'Nikah Di' => 'KANTOR'],
+            ['Nomor Daftar' => 'ND-NEXT-3', 'Tanggal Daftar' => '2026-12-07', 'Tanggal Nikah' => '2027-01-07', 'Nikah Di' => 'KANTOR'],
+            ['Nomor Daftar' => 'ND-SAME-YEAR', 'Tanggal Daftar' => '2026-12-01', 'Tanggal Nikah' => '2026-12-20', 'Nikah Di' => 'KANTOR'],
+        ]);
+
+        $report = Report::factory()->for($user)->create([
+            'import_id' => $pdk->id,
+            'config_json' => [
+                'fields' => [],
+                'filter_year' => '2026',
+                'table_layout' => [
+                    'type' => 'rekap_ntcr',
+                    'aggregation' => ['date_filter_field' => 'Tanggal Daftar'],
+                    'columns' => [],
+                ],
+            ],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('reports.print', $report));
+        $response->assertOk()->assertSee('2027');
+
+        $rows = $response->viewData('dataset')['rows'];
+        $december = collect($rows)->firstWhere('Bulan', 'Desember');
+        $this->assertNotNull($december);
+        $this->assertSame(0, $december['R1']);
+        $this->assertSame(1, $december['R12']);
+        $this->assertSame(3, $december['RNext']);
+        $this->assertSame(4, $december['Jumlah']);
+
+        $total = collect($rows)->firstWhere('Bulan', 'TOTAL');
+        $this->assertNotNull($total);
+        $this->assertSame(1, $total['R12']);
+        $this->assertSame(3, $total['RNext']);
+        $this->assertSame(4, $total['Jumlah']);
     }
 
     public function test_laporan_n_isbat_masuk_tanggal_isbat_dan_nama_kapital(): void

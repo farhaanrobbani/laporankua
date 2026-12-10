@@ -45,6 +45,17 @@ class UiPolishTest extends TestCase
             ->assertSee('confirm-delete-import', false);
     }
 
+    public function test_halaman_detail_import_punya_tombol_upload_atas_dan_bawah(): void
+    {
+        $user = User::factory()->create();
+        $import = Import::factory()->for($user)->create(['status' => 'success']);
+
+        $response = $this->actingAs($user)->get(route('imports.show', $import));
+        $response->assertOk();
+
+        $this->assertSame(2, substr_count($response->getContent(), route('imports.create')));
+    }
+
     public function test_template_index_page_renders(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

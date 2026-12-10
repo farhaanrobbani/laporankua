@@ -214,6 +214,9 @@ class ReportsController extends Controller
                 }
             }
             foreach ($dataset['rows'] as &$row) {
+                if ($this->isIsbatRow($row)) {
+                    $row['Nama Catin'] = $this->uppercaseNameValue($row['Nama Catin'] ?? '');
+                }
                 $namaCatin = $row['Nama Catin'] ?? '';
                 $parts = explode(' - ', $namaCatin, 2);
                 $row['_nama_suami'] = trim($parts[0] ?? $namaCatin);
@@ -478,7 +481,7 @@ class ReportsController extends Controller
 
         if (! empty($dataset['rows'])) {
             $dataset['rows'] = array_map(function (array $row): array {
-                if ($this->parseIsbatDate($row['Tanggal Isbat'] ?? null) === null) {
+                if (! $this->isIsbatRow($row)) {
                     return $row;
                 }
 
@@ -1141,6 +1144,7 @@ class ReportsController extends Controller
                 'Pdk_Jml' => 0,
                 'R1' => 0, 'R2' => 0, 'R3' => 0, 'R4' => 0, 'R5' => 0, 'R6' => 0,
                 'R7' => 0, 'R8' => 0, 'R9' => 0, 'R10' => 0, 'R11' => 0, 'R12' => 0,
+                'RNext' => 0,
                 'Gagal' => 0,
                 'Tunda' => 0,
                 'Miskin' => 0,
@@ -1267,18 +1271,32 @@ class ReportsController extends Controller
             $rows[$bulan - 1]['Pdk_Jml'] = $rows[$bulan - 1]['Pdk_K'] + $rows[$bulan - 1]['Pdk_LK'];
 
             if ($isIsbat) {
-                $bulanPelaksanaan = (int) $isbatByNd[$nd]->month;
+                $tanggalPelaksanaan = $isbatByNd[$nd];
             } else {
                 $tglNikah = $row['Tanggal Nikah'] ?? '';
                 try {
-                    $bulanPelaksanaan = (int) Carbon::parse($tglNikah)->month;
+                    $tanggalPelaksanaan = Carbon::parse($tglNikah);
                 } catch (\Exception $e) {
                     continue;
                 }
             }
-            if ($bulanPelaksanaan >= 1 && $bulanPelaksanaan <= 12) {
-                $key = 'R'.$bulanPelaksanaan;
-                $rows[$bulan - 1][$key]++;
+
+            $bulanPelaksanaan = (int) $tanggalPelaksanaan->month;
+            $tahunPelaksanaan = (int) $tanggalPelaksanaan->year;
+            $filterYearInt = ($filterYear !== null && $filterYear !== '') ? (int) $filterYear : null;
+
+            if ($filterYearInt === null) {
+                if ($bulanPelaksanaan >= 1 && $bulanPelaksanaan <= 12) {
+                    $key = 'R'.$bulanPelaksanaan;
+                    $rows[$bulan - 1][$key]++;
+                }
+            } elseif ($tahunPelaksanaan === $filterYearInt) {
+                if ($bulanPelaksanaan >= 1 && $bulanPelaksanaan <= 12) {
+                    $key = 'R'.$bulanPelaksanaan;
+                    $rows[$bulan - 1][$key]++;
+                }
+            } elseif ($tahunPelaksanaan === $filterYearInt + 1) {
+                $rows[$bulan - 1]['RNext']++;
             }
         }
 
@@ -1319,19 +1337,20 @@ class ReportsController extends Controller
             'Pdk_K' => 0, 'Pdk_LK' => 0, 'Pdk_Jml' => 0,
             'R1' => 0, 'R2' => 0, 'R3' => 0, 'R4' => 0, 'R5' => 0, 'R6' => 0,
             'R7' => 0, 'R8' => 0, 'R9' => 0, 'R10' => 0, 'R11' => 0, 'R12' => 0,
+            'RNext' => 0,
             'Gagal' => 0, 'Tunda' => 0, 'Miskin' => 0, 'Bencana Alam' => 0,
             'Jumlah' => 0, 'Setor' => 0,
         ];
         foreach ($rows as $r) {
-            foreach (['LK', 'K', 'Nikah', 'Talak', 'Cerai', 'Rujuk', 'Pdk_K', 'Pdk_LK', 'Pdk_Jml', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'Gagal', 'Tunda', 'Miskin', 'Bencana Alam', 'Setor'] as $f) {
+            foreach (['LK', 'K', 'Nikah', 'Talak', 'Cerai', 'Rujuk', 'Pdk_K', 'Pdk_LK', 'Pdk_Jml', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'RNext', 'Gagal', 'Tunda', 'Miskin', 'Bencana Alam', 'Setor'] as $f) {
                 $totalRow[$f] += $r[$f];
             }
         }
         foreach ($rows as &$r) {
-            $r['Jumlah'] = $r['R1'] + $r['R2'] + $r['R3'] + $r['R4'] + $r['R5'] + $r['R6'] + $r['R7'] + $r['R8'] + $r['R9'] + $r['R10'] + $r['R11'] + $r['R12'] + $r['Gagal'] + $r['Tunda'] + $r['Miskin'] + $r['Bencana Alam'];
+            $r['Jumlah'] = $r['R1'] + $r['R2'] + $r['R3'] + $r['R4'] + $r['R5'] + $r['R6'] + $r['R7'] + $r['R8'] + $r['R9'] + $r['R10'] + $r['R11'] + $r['R12'] + $r['RNext'] + $r['Gagal'] + $r['Tunda'] + $r['Miskin'] + $r['Bencana Alam'];
         }
         unset($r);
-        $totalRow['Jumlah'] = $totalRow['R1'] + $totalRow['R2'] + $totalRow['R3'] + $totalRow['R4'] + $totalRow['R5'] + $totalRow['R6'] + $totalRow['R7'] + $totalRow['R8'] + $totalRow['R9'] + $totalRow['R10'] + $totalRow['R11'] + $totalRow['R12'] + $totalRow['Gagal'] + $totalRow['Tunda'] + $totalRow['Miskin'] + $totalRow['Bencana Alam'];
+        $totalRow['Jumlah'] = $totalRow['R1'] + $totalRow['R2'] + $totalRow['R3'] + $totalRow['R4'] + $totalRow['R5'] + $totalRow['R6'] + $totalRow['R7'] + $totalRow['R8'] + $totalRow['R9'] + $totalRow['R10'] + $totalRow['R11'] + $totalRow['R12'] + $totalRow['RNext'] + $totalRow['Gagal'] + $totalRow['Tunda'] + $totalRow['Miskin'] + $totalRow['Bencana Alam'];
 
         $rows[] = $totalRow;
 
@@ -1905,6 +1924,15 @@ class ReportsController extends Controller
     private function uppercaseNameValue(mixed $value): string
     {
         return mb_strtoupper(trim((string) $value));
+    }
+
+    private function isIsbatRow(array $row): bool
+    {
+        if ($this->parseIsbatDate($row['Tanggal Isbat'] ?? null) !== null) {
+            return true;
+        }
+
+        return mb_strtolower(trim((string) ($row['Keterangan'] ?? ''))) === 'isbat';
     }
 
     private function buildNManualData(array $config): array

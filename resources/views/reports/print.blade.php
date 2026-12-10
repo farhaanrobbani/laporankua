@@ -519,6 +519,9 @@
                     </tr>
                 </thead>
                 @elseif ($isNtcrReport)
+                @php
+                    $nextYearLabel = ! empty($dataset['filter_year']) ? (string) ((int) $dataset['filter_year'] + 1) : '-';
+                @endphp
                 <thead>
                     {{-- Row 1 --}}
                     <tr class="bg-gray-100">
@@ -526,7 +529,7 @@
                         <th rowspan="3" class="border border-gray-700 px-1 py-0.5 text-center font-semibold">Bulan</th>
                         <th colspan="6" class="border border-gray-700 px-1 py-0.5 text-center font-semibold">Nikah, Talak, Cerai &amp; Rujuk</th>
                         <th colspan="3" class="border border-gray-700 px-1 py-0.5 text-center font-semibold">Pendaftaran</th>
-                        <th colspan="16" class="border border-gray-700 px-1 py-0.5 text-center font-semibold">Rincian Pendaftaran</th>
+                        <th colspan="17" class="border border-gray-700 px-1 py-0.5 text-center font-semibold">Rincian Pendaftaran</th>
                         <th rowspan="3" class="border border-gray-700 px-1 py-0.5 text-center font-semibold th-rotate">Jumlah</th>
                         <th rowspan="3" class="border border-gray-700 px-1 py-0.5 text-center font-semibold th-rotate">Setor PNBP NR</th>
                     </tr>
@@ -541,13 +544,14 @@
                         <th rowspan="2" class="border border-gray-700 px-1 py-0.5 text-center font-semibold">K</th>
                         <th rowspan="2" class="border border-gray-700 px-1 py-0.5 text-center font-semibold">LK</th>
                         <th rowspan="2" class="border border-gray-700 px-1 py-0.5 text-center font-semibold">Jml</th>
-                        <th colspan="16" class="border border-gray-700 px-1 py-0.5 text-center font-semibold">Untuk Pelaksanaan Nikah Bulan</th>
+                        <th colspan="17" class="border border-gray-700 px-1 py-0.5 text-center font-semibold">Untuk Pelaksanaan Nikah Bulan</th>
                     </tr>
                     {{-- Row 3 --}}
                     <tr class="bg-gray-100">
                         @for ($i = 1; $i <= 12; $i++)
                             <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold">{{ $i }}</th>
                         @endfor
+                        <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold">{{ $nextYearLabel }}</th>
                         <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold th-rotate">Gagal</th>
                         <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold th-rotate">Tunda</th>
                         <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold th-rotate">Miskin</th>
@@ -1491,6 +1495,7 @@
                                 <td class="border border-gray-700 px-1 py-0.5 text-center">{{ $row['R10'] ?? 0 }}</td>
                                 <td class="border border-gray-700 px-1 py-0.5 text-center">{{ $row['R11'] ?? 0 }}</td>
                                 <td class="border border-gray-700 px-1 py-0.5 text-center">{{ $row['R12'] ?? 0 }}</td>
+                                <td class="border border-gray-700 px-1 py-0.5 text-center">{{ $row['RNext'] ?? 0 }}</td>
                                 <td class="border border-gray-700 px-1 py-0.5 text-center">{{ $md['Gagal'] ?? 0 }}</td>
                                 <td class="border border-gray-700 px-1 py-0.5 text-center">{{ $md['Tunda'] ?? 0 }}</td>
                                 <td class="border border-gray-700 px-1 py-0.5 text-center">{{ $md['Miskin'] ?? 0 }}</td>
