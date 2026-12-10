@@ -551,7 +551,7 @@
                         @for ($i = 1; $i <= 12; $i++)
                             <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold">{{ $i }}</th>
                         @endfor
-                        <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold">{{ $nextYearLabel }}</th>
+                        <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold th-rotate">{{ $nextYearLabel }}</th>
                         <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold th-rotate">Gagal</th>
                         <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold th-rotate">Tunda</th>
                         <th class="border border-gray-700 px-1 py-0.5 text-center font-semibold th-rotate">Miskin</th>
