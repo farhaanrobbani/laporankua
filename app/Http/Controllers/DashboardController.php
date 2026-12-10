@@ -70,6 +70,7 @@ class DashboardController extends Controller
             'pn_bulan' => 0,
             'isbat_bulan' => 0,
             'pdk_bulan' => 0,
+            'pdk_isbat_bulan' => 0,
             'dup_bulan' => 0,
             'dup_tahun' => 0,
             'rusak_bulan' => 0,
@@ -187,6 +188,9 @@ class DashboardController extends Controller
             $isLuar = ! $isIsbat && $this->isLuarKantor($row);
             if ($matchMonth) {
                 $stats['pdk_bulan']++;
+                if ($isIsbat) {
+                    $stats['pdk_isbat_bulan']++;
+                }
 
                 if ($isLuar) {
                     $stats['pdk_luar']++;

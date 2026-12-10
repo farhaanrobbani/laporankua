@@ -101,7 +101,7 @@
                         <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
                             <p class="text-xs text-gray-500 dark:text-gray-400">Pendaftaran Nikah Kantor</p>
                             <p class="text-3xl font-bold text-gray-900 dark:text-gray-100 mt-1">{{ number_format($stats['pdk_kantor']) }}</p>
-                            <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ $monthName }} {{ $tahun }}</p>
+                            <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ $monthName }} {{ $tahun }} &middot; Termasuk isbat: {{ number_format($stats['pdk_isbat_bulan']) }}</p>
                         </div>
                         <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
                             <p class="text-xs text-gray-500 dark:text-gray-400">Pendaftaran Nikah Luar Kantor</p>

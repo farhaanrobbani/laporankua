@@ -47,19 +47,19 @@
                     @php
                         $twLabel = 'TW' . $tw . ' ' . $tahun;
                         $namaBulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-                        $card = fn (string $label, int $nilai, string $periode) => '<div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4"><p class="text-xs text-gray-500 dark:text-gray-400">' . e($label) . '</p><p class="text-3xl font-bold text-gray-900 dark:text-gray-100 mt-1">' . number_format($nilai) . '</p><p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">' . e($periode) . '</p></div>';
+                        $card = fn (string $label, int $nilai, string $periode, ?int $isbat = null) => '<div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4"><p class="text-xs text-gray-500 dark:text-gray-400">' . e($label) . '</p><p class="text-3xl font-bold text-gray-900 dark:text-gray-100 mt-1">' . number_format($nilai) . '</p><p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">' . e($periode) . ($isbat === null ? '' : ' &middot; Termasuk isbat: ' . number_format($isbat)) . '</p></div>';
                     @endphp
 
                     {{-- Pelaksanaan Nikah --}}
                     <x-skp-section :title="__('Pelaksanaan Nikah') . ' · ' . $twLabel" :summary="number_format($stats['triwulan']['pelaksanaan'])" :open="true">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                            {!! $card(__('Pelaksanaan Nikah') . ' ' . $twLabel, $stats['triwulan']['pelaksanaan'], $periodeLabel) !!}
+                            {!! $card(__('Pelaksanaan Nikah') . ' ' . $twLabel, $stats['triwulan']['pelaksanaan'], $periodeLabel, $stats['triwulan']['isbat']) !!}
                             {!! $card(__('Pelaksanaan Nikah Kantor') . ' ' . $twLabel, $stats['triwulan']['pelaksanaan_kantor'], $periodeLabel) !!}
                             {!! $card(__('Pelaksanaan Nikah Luar Kantor') . ' ' . $twLabel, $stats['triwulan']['pelaksanaan_luar'], $periodeLabel) !!}
                         </div>
                         @foreach ($bulanList as $m)
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 last:mb-0">
-                                {!! $card(__('Pelaksanaan Nikah') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pelaksanaan'], $namaBulan[$m] . ' ' . $tahun) !!}
+                                {!! $card(__('Pelaksanaan Nikah') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pelaksanaan'], $namaBulan[$m] . ' ' . $tahun, $stats['bulan'][$m]['isbat']) !!}
                                 {!! $card(__('Pelaksanaan Nikah Kantor') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pelaksanaan_kantor'], $namaBulan[$m] . ' ' . $tahun) !!}
                                 {!! $card(__('Pelaksanaan Nikah Luar Kantor') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pelaksanaan_luar'], $namaBulan[$m] . ' ' . $tahun) !!}
                             </div>
@@ -79,13 +79,13 @@
                     {{-- Pendaftaran Nikah --}}
                     <x-skp-section :title="__('Pendaftaran Nikah') . ' · ' . $twLabel" :summary="number_format($stats['triwulan']['pendaftaran'])">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                            {!! $card(__('Pendaftaran Nikah') . ' ' . $twLabel, $stats['triwulan']['pendaftaran'], $periodeLabel) !!}
+                            {!! $card(__('Pendaftaran Nikah') . ' ' . $twLabel, $stats['triwulan']['pendaftaran'], $periodeLabel, $stats['triwulan']['pendaftaran_isbat']) !!}
                             {!! $card(__('Pendaftaran Nikah Kantor') . ' ' . $twLabel, $stats['triwulan']['pendaftaran_kantor'], $periodeLabel) !!}
                             {!! $card(__('Pendaftaran Nikah Luar Kantor') . ' ' . $twLabel, $stats['triwulan']['pendaftaran_luar'], $periodeLabel) !!}
                         </div>
                         @foreach ($bulanList as $m)
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 last:mb-0">
-                                {!! $card(__('Pendaftaran Nikah') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pendaftaran'], $namaBulan[$m] . ' ' . $tahun) !!}
+                                {!! $card(__('Pendaftaran Nikah') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pendaftaran'], $namaBulan[$m] . ' ' . $tahun, $stats['bulan'][$m]['pendaftaran_isbat']) !!}
                                 {!! $card(__('Pendaftaran Nikah Kantor') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pendaftaran_kantor'], $namaBulan[$m] . ' ' . $tahun) !!}
                                 {!! $card(__('Pendaftaran Nikah Luar Kantor') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pendaftaran_luar'], $namaBulan[$m] . ' ' . $tahun) !!}
                             </div>
@@ -115,12 +115,12 @@
                     {{-- Total Tahunan: 3 3 2 --}}
                     <x-skp-section :title="__('Total Tahunan') . ' ' . $tahun">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-                            {!! $card(__('Pelaksanaan Nikah') . ' ' . $tahun, $stats['tahunan']['pelaksanaan'], (string) $tahun) !!}
+                            {!! $card(__('Pelaksanaan Nikah') . ' ' . $tahun, $stats['tahunan']['pelaksanaan'], (string) $tahun, $stats['tahunan']['isbat']) !!}
                             {!! $card(__('Pelaksanaan Nikah Kantor') . ' ' . $tahun, $stats['tahunan']['pelaksanaan_kantor'], (string) $tahun) !!}
                             {!! $card(__('Pelaksanaan Nikah Luar Kantor') . ' ' . $tahun, $stats['tahunan']['pelaksanaan_luar'], (string) $tahun) !!}
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-                            {!! $card(__('Pendaftaran Nikah') . ' ' . $tahun, $stats['tahunan']['pendaftaran'], (string) $tahun) !!}
+                            {!! $card(__('Pendaftaran Nikah') . ' ' . $tahun, $stats['tahunan']['pendaftaran'], (string) $tahun, $stats['tahunan']['pendaftaran_isbat']) !!}
                             {!! $card(__('Pendaftaran Nikah Kantor') . ' ' . $tahun, $stats['tahunan']['pendaftaran_kantor'], (string) $tahun) !!}
                             {!! $card(__('Pendaftaran Nikah Luar Kantor') . ' ' . $tahun, $stats['tahunan']['pendaftaran_luar'], (string) $tahun) !!}
                         </div>

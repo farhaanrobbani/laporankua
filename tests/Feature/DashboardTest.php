@@ -178,6 +178,7 @@ class DashboardTest extends TestCase
         $this->assertSame(1, $stats['pn_luar']);
         $this->assertSame(1, $stats['isbat_bulan']);
         $this->assertSame(1, $stats['pdk_kantor']);
+        $this->assertSame(1, $stats['pdk_isbat_bulan']);
         $this->assertSame(1, $stats['pdk_luar']);
         $this->assertSame([
             ['nama' => 'MOHAMAD AMIN', 'kantor' => 1, 'luar' => 0, 'jumlah' => 1],
@@ -186,6 +187,7 @@ class DashboardTest extends TestCase
         $oldPeriod = $this->actingAs($user)->get('/dashboard?bulan=6&tahun=2021')->viewData('stats');
         $this->assertSame(0, $oldPeriod['pn_bulan']);
         $this->assertSame(0, $oldPeriod['isbat_bulan']);
+        $this->assertSame(0, $oldPeriod['pdk_isbat_bulan']);
     }
 
     public function test_statistik_tidak_menghitung_data_user_lain(): void

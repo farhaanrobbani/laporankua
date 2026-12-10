@@ -202,6 +202,7 @@ class DataController extends Controller
             'pelaksanaan_luar' => 0,
             'isbat' => 0,
             'pendaftaran' => 0,
+            'pendaftaran_isbat' => 0,
             'pendaftaran_kantor' => 0,
             'pendaftaran_luar' => 0,
             'duplikat' => 0,
@@ -320,6 +321,9 @@ class DataController extends Controller
 
             if ($inYear($date)) {
                 $stats['tahunan']['pendaftaran']++;
+                if ($isIsbat) {
+                    $stats['tahunan']['pendaftaran_isbat']++;
+                }
                 if ($isLuar) {
                     $stats['tahunan']['pendaftaran_luar']++;
                 } else {
@@ -329,6 +333,10 @@ class DataController extends Controller
             if ($inRange($date)) {
                 $stats['triwulan']['pendaftaran']++;
                 $stats['bulan'][$date->month]['pendaftaran']++;
+                if ($isIsbat) {
+                    $stats['triwulan']['pendaftaran_isbat']++;
+                    $stats['bulan'][$date->month]['pendaftaran_isbat']++;
+                }
                 if ($isLuar) {
                     $stats['triwulan']['pendaftaran_luar']++;
                     $stats['bulan'][$date->month]['pendaftaran_luar']++;

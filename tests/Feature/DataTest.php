@@ -714,6 +714,7 @@ class DataTest extends TestCase
                     'pelaksanaan_luar' => 1,
                     'isbat' => 0,
                     'pendaftaran' => 2,
+                    'pendaftaran_isbat' => 0,
                     'pendaftaran_kantor' => 1,
                     'pendaftaran_luar' => 1,
                     'duplikat' => 2, // perforasi 111 dihitung sekali
@@ -722,7 +723,7 @@ class DataTest extends TestCase
 
                 $this->assertSame($stats['triwulan'], $stats['bulan'][9]);
                 $this->assertSame(
-                    ['pelaksanaan' => 0, 'pelaksanaan_kantor' => 0, 'pelaksanaan_luar' => 0, 'isbat' => 0, 'pendaftaran' => 0, 'pendaftaran_kantor' => 0, 'pendaftaran_luar' => 0, 'duplikat' => 0, 'rusak' => 0],
+                    ['pelaksanaan' => 0, 'pelaksanaan_kantor' => 0, 'pelaksanaan_luar' => 0, 'isbat' => 0, 'pendaftaran' => 0, 'pendaftaran_isbat' => 0, 'pendaftaran_kantor' => 0, 'pendaftaran_luar' => 0, 'duplikat' => 0, 'rusak' => 0],
                     $stats['bulan'][7]
                 );
                 $this->assertSame($stats['bulan'][7], $stats['bulan'][8]);
@@ -734,6 +735,7 @@ class DataTest extends TestCase
                     'pelaksanaan_luar' => 1,
                     'isbat' => 0,
                     'pendaftaran' => 3,
+                    'pendaftaran_isbat' => 0,
                     'pendaftaran_kantor' => 2,
                     'pendaftaran_luar' => 1,
                     'duplikat' => 2,
@@ -810,7 +812,8 @@ class DataTest extends TestCase
         $response->assertOk()
             ->assertSee('Isbat Nikah')
             ->assertSee('Isbat Nikah Desember')
-            ->assertSee('Isbat Nikah 2026');
+            ->assertSee('Isbat Nikah 2026')
+            ->assertSee('Termasuk isbat: 1');
 
         $response->assertViewHas('stats', function (array $stats) {
             $expected = [
@@ -819,6 +822,7 @@ class DataTest extends TestCase
                 'pelaksanaan_luar' => 0,
                 'isbat' => 1,
                 'pendaftaran' => 1,
+                'pendaftaran_isbat' => 1,
                 'pendaftaran_kantor' => 1,
                 'pendaftaran_luar' => 0,
                 'duplikat' => 0,
@@ -861,6 +865,7 @@ class DataTest extends TestCase
                     'pelaksanaan_luar' => 0,
                     'isbat' => 0,
                     'pendaftaran' => 1,
+                    'pendaftaran_isbat' => 0,
                     'pendaftaran_kantor' => 1,
                     'pendaftaran_luar' => 0,
                     'duplikat' => 0,
@@ -922,6 +927,7 @@ class DataTest extends TestCase
                 'pelaksanaan_luar' => 0,
                 'isbat' => 0,
                 'pendaftaran' => 1,
+                'pendaftaran_isbat' => 0,
                 'pendaftaran_kantor' => 0,
                 'pendaftaran_luar' => 1,
                 'duplikat' => 0,
