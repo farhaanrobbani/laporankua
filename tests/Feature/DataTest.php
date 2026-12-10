@@ -712,6 +712,7 @@ class DataTest extends TestCase
                     'pelaksanaan' => 3,
                     'pelaksanaan_kantor' => 2, // ND-S2 + ND-ONLY (tanpa padanan = kantor)
                     'pelaksanaan_luar' => 1,
+                    'isbat' => 0,
                     'pendaftaran' => 2,
                     'pendaftaran_kantor' => 1,
                     'pendaftaran_luar' => 1,
@@ -721,7 +722,7 @@ class DataTest extends TestCase
 
                 $this->assertSame($stats['triwulan'], $stats['bulan'][9]);
                 $this->assertSame(
-                    ['pelaksanaan' => 0, 'pelaksanaan_kantor' => 0, 'pelaksanaan_luar' => 0, 'pendaftaran' => 0, 'pendaftaran_kantor' => 0, 'pendaftaran_luar' => 0, 'duplikat' => 0, 'rusak' => 0],
+                    ['pelaksanaan' => 0, 'pelaksanaan_kantor' => 0, 'pelaksanaan_luar' => 0, 'isbat' => 0, 'pendaftaran' => 0, 'pendaftaran_kantor' => 0, 'pendaftaran_luar' => 0, 'duplikat' => 0, 'rusak' => 0],
                     $stats['bulan'][7]
                 );
                 $this->assertSame($stats['bulan'][7], $stats['bulan'][8]);
@@ -731,6 +732,7 @@ class DataTest extends TestCase
                     'pelaksanaan' => 3,
                     'pelaksanaan_kantor' => 2,
                     'pelaksanaan_luar' => 1,
+                    'isbat' => 0,
                     'pendaftaran' => 3,
                     'pendaftaran_kantor' => 2,
                     'pendaftaran_luar' => 1,
@@ -793,6 +795,48 @@ class DataTest extends TestCase
             });
     }
 
+    public function test_skp_isbat_memakai_tanggal_isbat_masuk_kantor_dan_terpisah(): void
+    {
+        $user = User::factory()->create();
+
+        $this->pdkLuarImport($user, [
+            ['Nomor Daftar' => 'ND-ISBAT', 'Tanggal Nikah' => '15-06-2021', 'Tanggal Daftar' => '01-12-2026', 'Nikah Di' => 'LUAR KUA / BEDOL'],
+        ]);
+        $this->pnImport($user, [
+            ['Nomor Daftar' => 'ND-ISBAT', 'Tanggal Nikah' => '15-06-2021', 'Tanggal Isbat' => '01-12-2026'],
+        ]);
+
+        $response = $this->actingAs($user)->get('/data/skp?tw=4&tahun=2026');
+        $response->assertOk()
+            ->assertSee('Isbat Nikah')
+            ->assertSee('Isbat Nikah Desember')
+            ->assertSee('Isbat Nikah 2026');
+
+        $response->assertViewHas('stats', function (array $stats) {
+            $expected = [
+                'pelaksanaan' => 1,
+                'pelaksanaan_kantor' => 1,
+                'pelaksanaan_luar' => 0,
+                'isbat' => 1,
+                'pendaftaran' => 1,
+                'pendaftaran_kantor' => 1,
+                'pendaftaran_luar' => 0,
+                'duplikat' => 0,
+                'rusak' => 0,
+            ];
+
+            $this->assertSame($expected, $stats['triwulan']);
+            $this->assertSame($expected, $stats['bulan'][12]);
+            $this->assertSame($expected, $stats['tahunan']);
+            $this->assertSame(0, $stats['bulan'][10]['pelaksanaan'], 'Tanggal Nikah lama tidak dipakai untuk isbat');
+
+            return true;
+        });
+
+        $oldPeriod = $this->actingAs($user)->get('/data/skp?tw=2&tahun=2021')->viewData('stats');
+        $this->assertSame(0, $oldPeriod['triwulan']['isbat']);
+    }
+
     public function test_skp_dedup_nomor_daftar_kembar_dihitung_sekali(): void
     {
         $user = User::factory()->create();
@@ -815,6 +859,7 @@ class DataTest extends TestCase
                     'pelaksanaan' => 1,
                     'pelaksanaan_kantor' => 1,
                     'pelaksanaan_luar' => 0,
+                    'isbat' => 0,
                     'pendaftaran' => 1,
                     'pendaftaran_kantor' => 1,
                     'pendaftaran_luar' => 0,
@@ -875,6 +920,7 @@ class DataTest extends TestCase
                 'pelaksanaan' => 0,
                 'pelaksanaan_kantor' => 0,
                 'pelaksanaan_luar' => 0,
+                'isbat' => 0,
                 'pendaftaran' => 1,
                 'pendaftaran_kantor' => 0,
                 'pendaftaran_luar' => 1,

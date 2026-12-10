@@ -156,6 +156,38 @@ class DashboardTest extends TestCase
         $this->assertSame(1, $stats['pdk_luar']);
     }
 
+    public function test_statistik_isbat_memakai_tanggal_isbat_masuk_kantor_dan_terpisah(): void
+    {
+        $user = User::factory()->create();
+
+        $this->mkImport($user, 'laporan peristiwa nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT', 'Tanggal Nikah' => '15-06-2021', 'Tanggal Isbat' => '01-12-2026', 'Penghulu' => 'MOHAMAD AMIN'],
+            ['Nomor Daftar' => 'ND-NORMAL', 'Tanggal Nikah' => '10-12-2026'],
+        ]);
+        $this->mkImport($user, 'laporan pendaftaran nikah', [
+            ['Nomor Daftar' => 'ND-ISBAT', 'Tanggal Daftar' => '01-12-2026', 'Nikah Di' => 'LUAR KUA / BEDOL'],
+            ['Nomor Daftar' => 'ND-NORMAL', 'Tanggal Daftar' => '10-12-2026', 'Nikah Di' => 'LUAR KUA / BEDOL'],
+        ]);
+
+        $response = $this->actingAs($user)->get('/dashboard?bulan=12&tahun=2026');
+        $response->assertOk()->assertSee('Isbat Nikah');
+
+        $stats = $response->viewData('stats');
+        $this->assertSame(2, $stats['pn_bulan']);
+        $this->assertSame(1, $stats['pn_kantor']);
+        $this->assertSame(1, $stats['pn_luar']);
+        $this->assertSame(1, $stats['isbat_bulan']);
+        $this->assertSame(1, $stats['pdk_kantor']);
+        $this->assertSame(1, $stats['pdk_luar']);
+        $this->assertSame([
+            ['nama' => 'MOHAMAD AMIN', 'kantor' => 1, 'luar' => 0, 'jumlah' => 1],
+        ], $stats['penghulu_bulan']);
+
+        $oldPeriod = $this->actingAs($user)->get('/dashboard?bulan=6&tahun=2021')->viewData('stats');
+        $this->assertSame(0, $oldPeriod['pn_bulan']);
+        $this->assertSame(0, $oldPeriod['isbat_bulan']);
+    }
+
     public function test_statistik_tidak_menghitung_data_user_lain(): void
     {
         $userA = User::factory()->create();

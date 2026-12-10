@@ -200,6 +200,7 @@ class DataController extends Controller
             'pelaksanaan' => 0,
             'pelaksanaan_kantor' => 0,
             'pelaksanaan_luar' => 0,
+            'isbat' => 0,
             'pendaftaran' => 0,
             'pendaftaran_kantor' => 0,
             'pendaftaran_luar' => 0,
@@ -257,21 +258,34 @@ class DataController extends Controller
             }
         }
 
+        $isbatByNomorDaftar = [];
+        foreach ($pnRows as $row) {
+            $nd = trim((string) ($row['Nomor Daftar'] ?? ''));
+            if ($nd !== '' && $this->skpParseDate($row['Tanggal Isbat'] ?? null) !== null) {
+                $isbatByNomorDaftar[$nd] = true;
+            }
+        }
+
         $tahun = (int) $start->year;
         $inRange = fn (?Carbon $date) => $date !== null && $date->betweenIncluded($start, $end);
         $inYear = fn (?Carbon $date) => $date !== null && $date->year === $tahun;
 
         foreach ($pnRows as $row) {
-            $date = $this->skpParseDate($row['Tanggal Nikah'] ?? null);
+            $isbatDate = $this->skpParseDate($row['Tanggal Isbat'] ?? null);
+            $date = $isbatDate ?? $this->skpParseDate($row['Tanggal Nikah'] ?? null);
             if ($date === null) {
                 continue;
             }
+            $isIsbat = $isbatDate !== null;
             $pdk = $pdkByNomorDaftar[trim((string) ($row['Nomor Daftar'] ?? ''))] ?? null;
-            $isLuar = $pdk !== null && $this->skpIsLuarKantor($pdk);
+            $isLuar = ! $isIsbat && $pdk !== null && $this->skpIsLuarKantor($pdk);
 
             if ($inYear($date)) {
                 $stats['tahunan']['pelaksanaan']++;
-                if ($isLuar) {
+                if ($isIsbat) {
+                    $stats['tahunan']['pelaksanaan_kantor']++;
+                    $stats['tahunan']['isbat']++;
+                } elseif ($isLuar) {
                     $stats['tahunan']['pelaksanaan_luar']++;
                 } else {
                     $stats['tahunan']['pelaksanaan_kantor']++;
@@ -280,7 +294,12 @@ class DataController extends Controller
             if ($inRange($date)) {
                 $stats['triwulan']['pelaksanaan']++;
                 $stats['bulan'][$date->month]['pelaksanaan']++;
-                if ($isLuar) {
+                if ($isIsbat) {
+                    $stats['triwulan']['pelaksanaan_kantor']++;
+                    $stats['triwulan']['isbat']++;
+                    $stats['bulan'][$date->month]['pelaksanaan_kantor']++;
+                    $stats['bulan'][$date->month]['isbat']++;
+                } elseif ($isLuar) {
                     $stats['triwulan']['pelaksanaan_luar']++;
                     $stats['bulan'][$date->month]['pelaksanaan_luar']++;
                 } else {
@@ -295,7 +314,9 @@ class DataController extends Controller
             if ($date === null) {
                 continue;
             }
-            $isLuar = $this->skpIsLuarKantor($row);
+            $nd = trim((string) ($row['Nomor Daftar'] ?? ''));
+            $isIsbat = $nd !== '' && isset($isbatByNomorDaftar[$nd]);
+            $isLuar = ! $isIsbat && $this->skpIsLuarKantor($row);
 
             if ($inYear($date)) {
                 $stats['tahunan']['pendaftaran']++;

@@ -42,7 +42,7 @@
                         </form>
                     </div>
 
-                    <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">Pendaftaran mengikuti Tanggal Daftar, pelaksanaan mengikuti Tanggal Nikah; pecahan kantor/luar diambil dari kolom Nikah Di pada data pendaftaran; duplikat unik per Nomor Perforasi dengan Tanggal Cetak; buku rusak = baris Status RUSAK + celah nomor perforasi — konsisten dengan Statistik Laporan di dashboard. Total tahunan dihitung Januari–Desember.</p>
+                    <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">Pendaftaran mengikuti Tanggal Daftar, pelaksanaan mengikuti Tanggal Nikah (isbat memakai Tanggal Isbat dan dihitung kantor); pecahan kantor/luar diambil dari kolom Nikah Di pada data pendaftaran; duplikat unik per Nomor Perforasi dengan Tanggal Cetak; buku rusak = baris Status RUSAK + celah nomor perforasi — konsisten dengan Statistik Laporan di dashboard. Total tahunan dihitung Januari–Desember.</p>
 
                     @php
                         $twLabel = 'TW' . $tw . ' ' . $tahun;
@@ -62,6 +62,18 @@
                                 {!! $card(__('Pelaksanaan Nikah') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pelaksanaan'], $namaBulan[$m] . ' ' . $tahun) !!}
                                 {!! $card(__('Pelaksanaan Nikah Kantor') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pelaksanaan_kantor'], $namaBulan[$m] . ' ' . $tahun) !!}
                                 {!! $card(__('Pelaksanaan Nikah Luar Kantor') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['pelaksanaan_luar'], $namaBulan[$m] . ' ' . $tahun) !!}
+                            </div>
+                        @endforeach
+                    </x-skp-section>
+
+                    {{-- Isbat Nikah --}}
+                    <x-skp-section :title="__('Isbat Nikah') . ' · ' . $twLabel" :summary="number_format($stats['triwulan']['isbat'])">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                            {!! $card(__('Isbat Nikah') . ' ' . $twLabel, $stats['triwulan']['isbat'], $periodeLabel) !!}
+                        </div>
+                        @foreach ($bulanList as $m)
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 last:mb-0">
+                                {!! $card(__('Isbat Nikah') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['isbat'], $namaBulan[$m] . ' ' . $tahun) !!}
                             </div>
                         @endforeach
                     </x-skp-section>
@@ -114,7 +126,8 @@
                             {!! $card(__('Pendaftaran Nikah Kantor') . ' ' . $tahun, $stats['tahunan']['pendaftaran_kantor'], (string) $tahun) !!}
                             {!! $card(__('Pendaftaran Nikah Luar Kantor') . ' ' . $tahun, $stats['tahunan']['pendaftaran_luar'], (string) $tahun) !!}
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            {!! $card(__('Isbat Nikah') . ' ' . $tahun, $stats['tahunan']['isbat'], (string) $tahun) !!}
                             {!! $card(__('Duplikat') . ' ' . $tahun, $stats['tahunan']['duplikat'], (string) $tahun) !!}
                             {!! $card(__('Buku Rusak') . ' ' . $tahun, $stats['tahunan']['rusak'], (string) $tahun) !!}
                         </div>

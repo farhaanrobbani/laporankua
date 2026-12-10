@@ -68,6 +68,7 @@ class DashboardController extends Controller
     {
         $stats = [
             'pn_bulan' => 0,
+            'isbat_bulan' => 0,
             'pdk_bulan' => 0,
             'dup_bulan' => 0,
             'dup_tahun' => 0,
@@ -122,19 +123,32 @@ class DashboardController extends Controller
             }
         }
 
+        $isbatByNomorDaftar = [];
+        foreach ($pnRows as $row) {
+            $nd = trim((string) ($row['Nomor Daftar'] ?? ''));
+            if ($nd !== '' && $this->parseDate($row['Tanggal Isbat'] ?? null) !== null) {
+                $isbatByNomorDaftar[$nd] = true;
+            }
+        }
+
         $penghuluCounts = [];
         foreach ($pnRows as $row) {
-            $date = $this->parseDate($row['Tanggal Nikah'] ?? null);
+            $isbatDate = $this->parseDate($row['Tanggal Isbat'] ?? null);
+            $date = $isbatDate ?? $this->parseDate($row['Tanggal Nikah'] ?? null);
             if ($date === null) {
                 continue;
             }
+            $isIsbat = $isbatDate !== null;
             $matchMonth = $date->year === $tahun && $date->month === $bulan;
             $pdk = $pdkByNomorDaftar[trim((string) ($row['Nomor Daftar'] ?? ''))] ?? null;
-            $isLuar = $pdk !== null && $this->isLuarKantor($pdk);
+            $isLuar = ! $isIsbat && $pdk !== null && $this->isLuarKantor($pdk);
 
             if ($matchMonth) {
                 $stats['pn_bulan']++;
-                if ($isLuar) {
+                if ($isIsbat) {
+                    $stats['pn_kantor']++;
+                    $stats['isbat_bulan']++;
+                } elseif ($isLuar) {
                     $stats['pn_luar']++;
                 } else {
                     $stats['pn_kantor']++;
@@ -168,7 +182,9 @@ class DashboardController extends Controller
                 continue;
             }
             $matchMonth = $date->year === $tahun && $date->month === $bulan;
-            $isLuar = $this->isLuarKantor($row);
+            $nd = trim((string) ($row['Nomor Daftar'] ?? ''));
+            $isIsbat = $nd !== '' && isset($isbatByNomorDaftar[$nd]);
+            $isLuar = ! $isIsbat && $this->isLuarKantor($row);
             if ($matchMonth) {
                 $stats['pdk_bulan']++;
 
