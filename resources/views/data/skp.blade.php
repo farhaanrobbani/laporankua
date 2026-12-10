@@ -68,14 +68,12 @@
 
                     {{-- Isbat Nikah --}}
                     <x-skp-section :title="__('Isbat Nikah') . ' · ' . $twLabel" :summary="number_format($stats['triwulan']['isbat'])">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            @foreach ($bulanList as $m)
+                                {!! $card(__('Isbat Nikah') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['isbat'], $namaBulan[$m] . ' ' . $tahun) !!}
+                            @endforeach
                             {!! $card(__('Isbat Nikah') . ' ' . $twLabel, $stats['triwulan']['isbat'], $periodeLabel) !!}
                         </div>
-                        @foreach ($bulanList as $m)
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 last:mb-0">
-                                {!! $card(__('Isbat Nikah') . ' ' . $namaBulan[$m], $stats['bulan'][$m]['isbat'], $namaBulan[$m] . ' ' . $tahun) !!}
-                            </div>
-                        @endforeach
                     </x-skp-section>
 
                     {{-- Pendaftaran Nikah --}}

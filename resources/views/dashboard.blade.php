@@ -74,7 +74,7 @@
                         </form>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
                         <div class="col-span-2 sm:col-span-1 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
                             <p class="text-xs text-gray-500 dark:text-gray-400">Peristiwa Nikah &middot; Bulan</p>
                             <p class="text-3xl font-bold text-gray-900 dark:text-gray-100 mt-1">{{ number_format($stats['pn_bulan']) }}</p>
@@ -83,16 +83,11 @@
                         <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
                             <p class="text-xs text-gray-500 dark:text-gray-400">Peristiwa Nikah Kantor</p>
                             <p class="text-3xl font-bold text-gray-900 dark:text-gray-100 mt-1">{{ number_format($stats['pn_kantor']) }}</p>
-                            <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ $monthName }} {{ $tahun }}</p>
+                            <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ $monthName }} {{ $tahun }} &middot; Termasuk isbat: {{ number_format($stats['isbat_bulan']) }}</p>
                         </div>
                         <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
                             <p class="text-xs text-gray-500 dark:text-gray-400">Peristiwa Nikah Luar Kantor</p>
                             <p class="text-3xl font-bold text-gray-900 dark:text-gray-100 mt-1">{{ number_format($stats['pn_luar']) }}</p>
-                            <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ $monthName }} {{ $tahun }}</p>
-                        </div>
-                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
-                            <p class="text-xs text-gray-500 dark:text-gray-400">Isbat Nikah</p>
-                            <p class="text-3xl font-bold text-gray-900 dark:text-gray-100 mt-1">{{ number_format($stats['isbat_bulan']) }}</p>
                             <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ $monthName }} {{ $tahun }}</p>
                         </div>
                     </div>
