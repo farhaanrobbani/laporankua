@@ -171,6 +171,7 @@ class DashboardTest extends TestCase
 
         $response = $this->actingAs($user)->get('/dashboard?bulan=12&tahun=2026');
         $response->assertOk()->assertSee('Termasuk isbat: 1');
+        $this->assertSame(4, substr_count($response->getContent(), 'Termasuk isbat: 1'));
 
         $stats = $response->viewData('stats');
         $this->assertSame(2, $stats['pn_bulan']);

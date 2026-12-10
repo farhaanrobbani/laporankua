@@ -814,6 +814,7 @@ class DataTest extends TestCase
             ->assertSee('Isbat Nikah Desember')
             ->assertSee('Isbat Nikah 2026')
             ->assertSee('Termasuk isbat: 1');
+        $this->assertSame(12, substr_count($response->getContent(), 'Termasuk isbat: 1'));
 
         $response->assertViewHas('stats', function (array $stats) {
             $expected = [
