@@ -62,13 +62,15 @@ Boost replaces these bootstrap instructions with guidelines tailored to the appl
 
 ---
 
-## Git Workflow & Mandatory CI/CD Trigger (WAJIB)
+## Git Workflow & Deploy (WAJIB)
 
 1. **Granular Commit:** Lakukan `git commit` untuk setiap 1 tugas/fitur kecil yang selesai dikerjakan. Gunakan format konvensi pesan commit (contoh: `feat: ...` atau `fix: ...`).
-2. **Auto Push:** Setelah komit berhasil dan dipastikan bebas error, kamu **WAJIB** menjalankan perintah:
+2. **Push sebagai pemicu deploy:** Setelah komit berhasil dan dipastikan bebas error, jalankan:
    `git push origin main`
 
-   > ⚠️ **Catatan Penting:** Perintah `git push` ini adalah pemicu (*trigger*) otomatis untuk pipeline CI/CD (GitHub Actions) agar perubahan ter-deploy langsung ke VPS.
+   > Push ke `main` memicu `.github/workflows/deploy.yml`, yang SSH ke VPS lalu menjalankan `deploy/deploy.sh` (git pull, build aset, composer bila berubah, `migrate --force`, rebuild cache, restart `laporan-queue.service`, reload PHP-FPM 8.5). Jangan push jika kode masih bermasalah.
+3. **Migrasi & backfill:** Migrasi database berjalan otomatis saat deploy. Backfill data manual (mis. `php artisan l3:reprocess --all`) dijalankan terpisah setelah backup DB dan sebaiknya `--dry-run` lebih dulu.
+4. **PHP 8.5:** Gunakan `/usr/bin/php85` untuk `artisan`/`composer` di server (PHP CLI default bisa 8.3).
 
 ---
 
